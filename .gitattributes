@@ -1,0 +1,7 @@
+* text=auto
+*.command text eol=lf
+*.bat text eol=crlf
+*.onnx binary
+*.bin binary
+*.wasm binary
+docs/vendor/** linguist-vendored

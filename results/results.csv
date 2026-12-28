@@ -1,0 +1,6 @@
+Model,Dev PER,PER,WER (lexicon),WER (bigram LM),Test CTC loss,Params (M)
+E1 GRU,0.1218,0.1639,0.2872,0.267,0.5673,16.1859
+E4 Transformer no day layers,0.1516,0.1789,0.323,0.2923,0.6522,4.7427
+E5 Transformer + strong masking,0.154,0.1905,0.3366,0.3015,0.923,16.2996
+E3 GRU no day layers,0.1651,0.2069,0.3495,0.331,0.6589,4.629
+E2 Transformer,0.1896,0.2291,0.4005,0.3583,1.3517,16.2996

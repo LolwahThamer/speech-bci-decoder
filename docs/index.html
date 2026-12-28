@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech BCI Decoder Dashboard | DAI 503</title>
+<meta name="description" content="Dashboard for a machine-learning project that decodes attempted speech from intracortical recordings, with a live in-browser decoder.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131733'/%3E%3Cpath d='M5 18h4l2-7 4 13 3-10 2 4h7' stroke='%23F2B33D' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="eyebrow">DAI 503 machine learning project</p>
+      <h1>Speech BCI Decoder Dashboard</h1>
+      <p class="sub" id="source">Loading…</p>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn" id="themeBtn" title="Switch between light and dark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        Theme
+      </button>
+    </div>
+  </header>
+
+  <p class="demo-note" id="demo-note" hidden>Demo mode: these model files come from <b>synthetic test data</b>. Run the notebook and copy its <code>web_export</code> files into <code>model/</code> to show your real results.</p>
+
+  <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+    <button role="tab" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</button>
+    <button role="tab" id="tab-decoder" aria-controls="decoder" aria-selected="false">Live decoder</button>
+    <button role="tab" id="tab-data" aria-controls="data" aria-selected="false">Data</button>
+    <button role="tab" id="tab-models" aria-controls="models" aria-selected="false">Models</button>
+    <button role="tab" id="tab-drift" aria-controls="drift" aria-selected="false">Drift</button>
+    <button role="tab" id="tab-about" aria-controls="about" aria-selected="false">About</button>
+  </nav>
+
+  <!-- ===================== OVERVIEW ===================== -->
+  <section class="tabpanel" id="overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid g-3-2">
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title">Where the signals come from</h3>
+          <p class="p-sub">Four 64-electrode arrays in the left speech motor cortex · hover an array</p>
+        </div></div>
+        <div class="brain" id="brain"></div>
+        <p class="fine">Schematic, not to scale. Array names follow the dataset description.</p>
+      </div>
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title">From spikes to sentences</h3>
+          <p class="p-sub">What happens to one recording, step by step</p>
+        </div></div>
+        <ol class="steps">
+          <li><span class="ico neural"><svg viewBox="0 0 24 24"><path d="M3 12h3l2-6 4 12 3-9 2 3h4"/></svg></span>
+            <div><b>Record</b><p>512 features every 20 ms: threshold crossings and spike-band power.</p></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg></span>
+            <div><b>Align the day</b><p>A learned layer per session corrects for signal drift.</p></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="10" y="6" width="5" height="12" rx="1"/><rect x="17" y="6" width="4" height="12" rx="1"/></svg></span>
+            <div><b>Read in windows</b><p>280-ms windows every 80 ms, after Gaussian smoothing.</p></div></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 11l7.4-3.8M8.3 13l7.4 3.8"/></svg></span>
+            <div><b id="encoder-name">Encode</b><p id="encoder-desc">A sequence model scores 41 symbols every 80 ms.</p></div></li>
+          <li><span class="ico decode"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h9M5 17h11"/><path d="M17 15l2 2 3-4"/></svg></span>
+            <div><b>Spell</b><p>CTC turns the scores into phonemes; a lexicon turns phonemes into words.</p></div></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="grid g-1-1">
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title">Error rate by model</h3>
+          <p class="p-sub">Held-out set · lower is better</p>
+        </div></div>
+        <div class="legend" id="ovLegend"></div>
+        <div class="chart" id="ovChart"></div>
+        <div class="insight" id="ovInsight"></div>
+      </div>
+      <div class="card panel cta-card">
+        <div class="wave" id="wave" aria-hidden="true"></div>
+        <h3 class="p-title">Run the model on a real recording</h3>
+        <p class="p-sub">These sentences come from the validation split: the model never trained on them. The decoder runs in your browser with ONNX Runtime.</p>
+        <button class="btn btn-primary" data-goto="decoder">Open the live decoder</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== DECODER ===================== -->
+  <section class="tabpanel" id="decoder" role="tabpanel" aria-labelledby="tab-decoder" hidden>
+    <div class="filters">
+      <div class="fgroup"><span class="flabel">Session</span><div class="seg" id="sessSeg"></div></div>
+      <div class="fgroup"><span class="flabel">Sentence</span><div class="seg" id="trialSeg"></div></div>
+      <div class="fgroup push">
+        <button class="btn btn-primary" id="decodeBtn" disabled>Decode</button>
+        <button class="btn" id="decodeAllBtn" disabled title="Decode every trial without animation">Decode all</button>
+      </div>
+    </div>
+
+    <div class="grid g-2-1">
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title" id="dTitle">Recording</h3>
+          <p class="p-sub" id="dStatus">Loading the model…</p>
+        </div></div>
+        <figure class="scope">
+          <figcaption>Neural input <span>512 features × time · brighter = more activity</span></figcaption>
+          <div class="screen"><canvas id="cvNeural"></canvas><div class="playhead"></div></div>
+        </figure>
+        <figure class="scope">
+          <figcaption>Model output <span>probability of each phoneme every 80 ms (CTC blank hidden)</span></figcaption>
+          <div class="screen"><canvas id="cvProbs"></canvas><div class="playhead"></div></div>
+        </figure>
+        <div class="tokens" id="tokens" aria-label="Decoded phonemes"></div>
+        <div class="readout">
+          <p class="r-label">Decoded</p>
+          <p class="decoded" id="decoded" aria-live="polite">—</p>
+          <p class="r-label">What he was trying to say</p>
+          <p class="truth" id="truth">Hidden until decoded</p>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="card panel">
+          <div class="p-head"><div>
+            <h3 class="p-title">Electrode arrays</h3>
+            <p class="p-sub">Threshold crossings at the playhead · 4 × 64 electrodes</p>
+          </div></div>
+          <div class="arrays" id="arrays"></div>
+          <p class="fine">Electrode layout within each array is schematic (feature order).</p>
+        </div>
+        <div class="card panel">
+          <div class="p-head"><div><h3 class="p-title">This sentence</h3></div></div>
+          <dl class="mini-kpis" id="dMetrics">
+            <div><dt>Phoneme error</dt><dd>—</dd></div><div><dt>Word error</dt><dd>—</dd></div>
+            <div><dt>Phonemes</dt><dd>—</dd></div><div><dt>Inference</dt><dd>—</dd></div>
+          </dl>
+          <p class="parity" id="parity"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card panel">
+      <div class="p-head"><div>
+        <h3 class="p-title">Decoded so far</h3>
+        <p class="p-sub" id="logSub">Decode sentences to fill this table · click a row to replay it</p>
+      </div></div>
+      <div class="tbl-wrap"><table id="logTbl"></table></div>
+    </div>
+  </section>
+
+  <!-- ===================== DATA ===================== -->
+  <section class="tabpanel" id="data" role="tabpanel" aria-labelledby="tab-data" hidden>
+    <div class="kpis" id="dataKpis"></div>
+    <div class="card panel">
+      <div class="p-head"><div>
+        <h3 class="p-title">How often each phoneme appears</h3>
+        <p class="p-sub">Training labels · the imbalance shapes which errors matter most · hover a bar</p>
+      </div></div>
+      <div class="chart" id="phonChart"></div>
+    </div>
+    <h2 class="section-h">Figures from the analysis</h2>
+    <div class="gallery" id="galleryData"></div>
+  </section>
+
+  <!-- ===================== MODELS ===================== -->
+  <section class="tabpanel" id="models" role="tabpanel" aria-labelledby="tab-models" hidden>
+    <div class="filters">
+      <div class="fgroup"><span class="flabel">Metric</span><div class="seg" id="metricSeg"></div></div>
+    </div>
+    <div class="grid g-1-1">
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title" id="cmpTitle">Error rate by model</h3>
+          <p class="p-sub">Held-out set · lower is better</p>
+        </div></div>
+        <div class="chart" id="cmpChart"></div>
+      </div>
+      <div class="card panel">
+        <div class="p-head"><div>
+          <h3 class="p-title">Learning curves</h3>
+          <p class="p-sub">Dev-set phoneme error rate during training · hover for values</p>
+        </div></div>
+        <div class="legend" id="curveLegend"></div>
+        <div class="chart" id="curveChart"></div>
+      </div>
+    </div>
+    <div class="card panel">
+      <div class="p-head"><div>
+        <h3 class="p-title">Results table</h3>
+        <p class="p-sub">Best value per column highlighted · E3/E4 remove the day layers, E5 adds strong time masking · the model is chosen on dev, then scored once on test</p>
+      </div></div>
+      <div class="tbl-wrap"><table id="resTbl"></table></div>
+    </div>
+    <div class="gallery" id="galleryModels"></div>
+  </section>
+
+  <!-- ===================== DRIFT ===================== -->
+  <section class="tabpanel" id="drift" role="tabpanel" aria-labelledby="tab-drift" hidden>
+    <div class="card panel">
+      <div class="p-head"><div>
+        <h3 class="p-title">Phoneme error rate: every model × every session</h3>
+        <p class="p-sub">Held-out test set · darker = more errors · hover a cell</p>
+      </div></div>
+      <div class="chart" id="heatChart"></div>
+      <div class="insight" id="driftInsight"></div>
+    </div>
+    <div class="card panel">
+      <div class="p-head"><div>
+        <h3 class="p-title">Error over time</h3>
+        <p class="p-sub">Each point is one recording session</p>
+      </div></div>
+      <div class="legend" id="driftLegend"></div>
+      <div class="chart" id="driftChart"></div>
+    </div>
+  </section>
+
+  <!-- ===================== ABOUT ===================== -->
+  <section class="tabpanel" id="about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="grid g-1-1">
+      <div class="card panel prose">
+        <h3 class="p-title">What this does not show</h3>
+        <ul>
+          <li><b>One participant.</b> Nothing here shows the model works for anyone else.</li>
+          <li><b>Replays, not live use.</b> Real-time decoding adds latency limits and feedback effects.</li>
+          <li><b>A small vocabulary.</b> The lexicon only knows training words; published systems use large language models.</li>
+          <li><b>New days need calibration.</b> Day layers exist only for recorded sessions.</li>
+        </ul>
+      </div>
+      <div class="card panel prose">
+        <h3 class="p-title">Whose thoughts are these?</h3>
+        <p>The same arrays pick up a weaker signal from <i>inner</i> speech, which researchers have partly decoded. A deployed system therefore needs consent built in, for example a “mental password” the user must think before anything is decoded.</p>
+        <p>This project uses only de-identified data publicly released for research.</p>
+      </div>
+    </div>
+    <div class="card panel prose">
+      <h3 class="p-title">Data and credits</h3>
+      <p>Card et al. (2024), <i>New England Journal of Medicine</i>, released as the Brain-to-Text ’25 benchmark (Kaggle; Dryad doi:10.5061/dryad.dncjsxm85). Baseline design follows Willett et al. (2023); time masking and the compact Transformer follow Feghhi et al. (2025).</p>
+      <p>Built with ONNX Runtime Web and GSAP. To show new results, run the notebook and replace the files in <code>model/</code>.</p>
+      <p class="fine" id="buildInfo"></p>
+    </div>
+  </section>
+
+  <footer>Error rates are edit distances divided by the reference length, pooled over trials. Everything on this page is computed from the files the notebook exports.<br>Built by Lolwah Thamer Alenezi · <a href="https://github.com/LolwahThamer/speech-bci-decoder">Code on GitHub</a></footer>
+</div>
+
+<div id="tip" role="tooltip"></div>
+<div id="lightbox" hidden><figure><img alt=""><figcaption></figcaption></figure><button class="btn" aria-label="Close">Close</button></div>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
