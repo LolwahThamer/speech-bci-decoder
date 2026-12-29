@@ -1,7 +1,5 @@
 # Decoding attempted speech from brain signals
 
-[![demo](https://github.com/LolwahThamer/speech-bci-decoder/actions/workflows/demo.yml/badge.svg)](https://github.com/LolwahThamer/speech-bci-decoder/actions/workflows/demo.yml)
-
 Neural networks that turn recordings from the speech motor cortex of a man with ALS into phonemes, then words. The best model runs live in your browser.
 
 **[Try the live demo](https://lolwahthamer.github.io/speech-bci-decoder/)** · [Notebook](notebooks/speech_bci_decoder.ipynb)
@@ -112,6 +110,3 @@ The full dataset is not included here. The 24 sample recordings come from the te
 2. F. R. Willett et al. A high-performance speech neuroprosthesis. *Nature*, 2023. (day layers and patching)
 3. E. Feghhi et al. Time-masked Transformers with lightweight test-time adaptation for neural speech decoding. [arXiv:2507.02800](https://arxiv.org/abs/2507.02800), 2025. (time masking)
 
-## License
-
-The code is under the [MIT License](LICENSE). The dataset is released as CC0. Bundled libraries and fonts keep their own licenses: ONNX Runtime Web (MIT), [GSAP](https://gsap.com/standard-license), and Fraunces and IBM Plex (SIL OFL, in `docs/fonts/`).
